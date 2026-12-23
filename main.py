@@ -13,20 +13,28 @@ The punchline lands at the end.
 """
 import os
 
-LINE = (
+LINE: str = (
     "3pm. empty since 11:40, just a ring stain and a grudge, and you "
     "keep lifting me in meetings like I still work. refill me, or I "
     "clink through your next call."
 )
 
 
-MAX_CHARS = 160
+MAX_CHARS: int = 160
+
+ENTRY_FILENAME: str = "entry.txt"  # the single file the gate reads
 
 
-def validate(line):
+def _check_length(line: str) -> None:
+    """Reject anything outside the gate's 1..MAX_CHARS window."""
+    count = len(line)
+    if count < 1 or count > MAX_CHARS:
+        raise ValueError(f"line is {count} characters, gate is 1-{MAX_CHARS}")
+
+
+def validate(line: str) -> None:
     """Check the line against the gate before anything is written."""
-    if not 1 <= len(line) <= MAX_CHARS:
-        raise ValueError(f"line is {len(line)} characters, gate is 1-{MAX_CHARS}")
+    _check_length(line)
     if not line.strip():
         raise ValueError("line is only white space")
     if "\n" in line or "\r" in line:
@@ -36,23 +44,24 @@ def validate(line):
     line.encode("utf-8")  # must be encodable as UTF-8 for the gate
 
 
-def main():
+def main() -> None:
+    """Validate the mug's text, write it out, then prove the copy."""
     validate(LINE)
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(output_dir, exist_ok=True)
     try:
-        os.chmod(out_dir, 0o755)
+        os.chmod(output_dir, 0o755)
     except OSError:
         pass
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(LINE)
-    os.chmod(path, 0o644)
-    with open(path, "rb") as f:
-        back = f.read()
-    if back != LINE.encode("utf-8"):
+    entry_path = os.path.join(output_dir, ENTRY_FILENAME)
+    with open(entry_path, "w", encoding="utf-8", newline="") as handle:
+        handle.write(LINE)
+    os.chmod(entry_path, 0o644)
+    with open(entry_path, "rb") as handle:
+        read_back_bytes = handle.read()
+    if read_back_bytes != LINE.encode("utf-8"):
         raise ValueError("read-back bytes differ from the line written")
-    print(f"wrote {len(LINE)} characters to {path}: {LINE}")
+    print(f"wrote {len(LINE)} characters to {entry_path}: {LINE}")
 
 
 if __name__ == "__main__":
